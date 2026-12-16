@@ -42,7 +42,8 @@ namespace Makework
             Vector3 target = camera.transform.TransformPoint(new Vector3(0, -.05f, 2.1f));
             var root = new GameObject("MAKEWORK Gearbox Lab");
             root.transform.position = target;
-            root.transform.rotation = Quaternion.LookRotation(root.transform.position - camera.transform.position, Vector3.up);
+            // Local +Z faces the viewer so the rear plate sits behind the gears.
+            root.transform.rotation = Quaternion.LookRotation(camera.transform.position - root.transform.position, Vector3.up);
             model = root.AddComponent<GearboxModel>();
             model.Build();
             simulation = root.AddComponent<GearboxSimulation>();
