@@ -7,44 +7,60 @@ namespace Makework
     {
         public Transform DriverGear { get; private set; }
         public Transform DrivenGear { get; private set; }
+
         private readonly List<Part> parts = new List<Part>();
+        private Part driverPart, drivenPart, inputShaftPart, outputShaftPart, inputBearingPart, outputBearingPart;
+        private Transform inputLabel, outputLabel;
+        private MeshFilter driverFilter, drivenFilter;
+        private MeshCollider driverCollider, drivenCollider;
+        private Material driverMaterial, drivenMaterial;
+        private int driverTeeth = 16, drivenTeeth = 28;
+        private bool exploded;
 
         public void Build()
         {
             var steel = MakeworkBootstrap.MakeMaterial(new Color(.55f, .67f, .78f));
             var dark = MakeworkBootstrap.MakeMaterial(new Color(.12f, .18f, .25f));
-            var blue = MakeworkBootstrap.MakeMaterial(new Color(.10f, .58f, .88f));
-            var orange = MakeworkBootstrap.MakeMaterial(new Color(1f, .48f, .16f));
+            driverMaterial = MakeworkBootstrap.MakeMaterial(new Color(.10f, .58f, .88f));
+            drivenMaterial = MakeworkBootstrap.MakeMaterial(new Color(1f, .48f, .16f));
             var teal = MakeworkBootstrap.MakeMaterial(new Color(.16f, .83f, .72f));
 
             AddPrimitive("Gearbox Base", PrimitiveType.Cube, new Vector3(0, -.38f, 0), new Vector3(1.95f, .12f, .9f), dark, new Vector3(0, -.8f, 0));
             AddPrimitive("Rear Plate", PrimitiveType.Cube, new Vector3(0, 0, -.36f), new Vector3(1.95f, .8f, .09f), steel, new Vector3(0, 0, -.8f));
             AddPrimitive("Top Cover", PrimitiveType.Cube, new Vector3(0, .43f, 0), new Vector3(1.95f, .10f, .9f), steel, new Vector3(0, .9f, 0));
 
-            DriverGear = AddGear("Input Gear · 16T", 16, .28f, blue, new Vector3(-.39f, .02f, .02f), new Vector3(-.65f, .15f, .7f));
-            DrivenGear = AddGear("Output Gear · 28T", 28, .49f, orange, new Vector3(.39f, .02f, .02f), new Vector3(.65f, -.15f, .7f));
-            AddPrimitive("Input Shaft", PrimitiveType.Cylinder, new Vector3(-.39f, .02f, -.20f), new Vector3(.075f, .34f, .075f), teal, new Vector3(-.7f, 0, -.8f), Quaternion.Euler(90, 0, 0));
-            AddPrimitive("Output Shaft", PrimitiveType.Cylinder, new Vector3(.39f, .02f, -.20f), new Vector3(.075f, .34f, .075f), teal, new Vector3(.7f, 0, -.8f), Quaternion.Euler(90, 0, 0));
-            AddPrimitive("Input Bearing", PrimitiveType.Cylinder, new Vector3(-.39f, .02f, -.27f), new Vector3(.13f, .07f, .13f), steel, new Vector3(-.85f, -.2f, -.7f));
-            AddPrimitive("Output Bearing", PrimitiveType.Cylinder, new Vector3(.39f, .02f, -.27f), new Vector3(.13f, .07f, .13f), steel, new Vector3(.85f, .2f, -.7f));
-            AddLabel("INPUT", new Vector3(-.39f, .62f, .05f), blue);
-            AddLabel("OUTPUT", new Vector3(.39f, .62f, .05f), orange);
+            driverPart = AddGear("Input Gear", driverTeeth, driverMaterial, new Vector3(-.385f, .02f, .02f), new Vector3(-.65f, .15f, .7f));
+            drivenPart = AddGear("Output Gear", drivenTeeth, drivenMaterial, new Vector3(.385f, .02f, .02f), new Vector3(.65f, -.15f, .7f));
+            DriverGear = driverPart.Transform;
+            DrivenGear = drivenPart.Transform;
+
+            inputShaftPart = AddPrimitive("Input Shaft", PrimitiveType.Cylinder, new Vector3(-.385f, .02f, -.20f), new Vector3(.075f, .34f, .075f), teal, new Vector3(-.7f, 0, -.8f), Quaternion.Euler(90, 0, 0));
+            outputShaftPart = AddPrimitive("Output Shaft", PrimitiveType.Cylinder, new Vector3(.385f, .02f, -.20f), new Vector3(.075f, .34f, .075f), teal, new Vector3(.7f, 0, -.8f), Quaternion.Euler(90, 0, 0));
+            inputBearingPart = AddPrimitive("Input Bearing", PrimitiveType.Cylinder, new Vector3(-.385f, .02f, -.27f), new Vector3(.13f, .07f, .13f), steel, new Vector3(-.85f, -.2f, -.7f));
+            outputBearingPart = AddPrimitive("Output Bearing", PrimitiveType.Cylinder, new Vector3(.385f, .02f, -.27f), new Vector3(.13f, .07f, .13f), steel, new Vector3(.85f, .2f, -.7f));
+            inputLabel = AddLabel("INPUT", new Vector3(-.385f, .62f, .05f), driverMaterial);
+            outputLabel = AddLabel("OUTPUT", new Vector3(.385f, .62f, .05f), drivenMaterial);
         }
 
-        private Transform AddGear(string name, int teeth, float pitchRadius, Material material, Vector3 position, Vector3 offset)
+        private Part AddGear(string name, int teeth, Material material, Vector3 position, Vector3 offset)
         {
-            var go = new GameObject(name);
+            var go = new GameObject(name + " · " + teeth + "T");
             go.transform.SetParent(transform, false);
             go.transform.localPosition = position;
-            var mesh = GearMeshFactory.Create(teeth, pitchRadius, .13f);
-            go.AddComponent<MeshFilter>().sharedMesh = mesh;
+            var mesh = GearMeshFactory.Create(teeth, teeth * .0175f, .13f);
+            var filter = go.AddComponent<MeshFilter>();
+            filter.sharedMesh = mesh;
             go.AddComponent<MeshRenderer>().sharedMaterial = material;
-            go.AddComponent<MeshCollider>().sharedMesh = mesh;
-            parts.Add(new Part(go.transform, position, offset));
-            return go.transform;
+            var collider = go.AddComponent<MeshCollider>();
+            collider.sharedMesh = mesh;
+            var part = new Part(go.transform, position, offset);
+            parts.Add(part);
+            if (name == "Input Gear") { driverFilter = filter; driverCollider = collider; }
+            else { drivenFilter = filter; drivenCollider = collider; }
+            return part;
         }
 
-        private void AddPrimitive(string name, PrimitiveType type, Vector3 position, Vector3 scale, Material material, Vector3 offset, Quaternion? rotation = null)
+        private Part AddPrimitive(string name, PrimitiveType type, Vector3 position, Vector3 scale, Material material, Vector3 offset, Quaternion? rotation = null)
         {
             var go = GameObject.CreatePrimitive(type);
             go.name = name;
@@ -53,10 +69,12 @@ namespace Makework
             go.transform.localScale = scale;
             if (rotation.HasValue) go.transform.localRotation = rotation.Value;
             go.GetComponent<Renderer>().sharedMaterial = material;
-            parts.Add(new Part(go.transform, position, offset));
+            var part = new Part(go.transform, position, offset);
+            parts.Add(part);
+            return part;
         }
 
-        private void AddLabel(string value, Vector3 position, Material material)
+        private Transform AddLabel(string value, Vector3 position, Material material)
         {
             var go = new GameObject(value + " Label");
             go.transform.SetParent(transform, false);
@@ -67,18 +85,50 @@ namespace Makework
             label.characterSize = .035f;
             label.anchor = TextAnchor.MiddleCenter;
             label.color = material.color;
+            return go.transform;
         }
 
         public void SetExploded(bool value)
         {
-            foreach (var part in parts)
-                part.Transform.localPosition = value ? part.Original + part.Offset : part.Original;
+            exploded = value;
+            ApplyPartPositions();
         }
 
         public void SetGearTeeth(int driver, int driven)
         {
-            DriverGear.name = "Input Gear · " + driver + "T";
-            DrivenGear.name = "Output Gear · " + driven + "T";
+            driverTeeth = driver;
+            drivenTeeth = driven;
+            float driverRadius = driverTeeth * .0175f;
+            float drivenRadius = drivenTeeth * .0175f;
+            float halfCenterDistance = (driverRadius + drivenRadius) * .5f;
+
+            ReplaceGearMesh(driverFilter, driverCollider, driverTeeth, driverRadius);
+            ReplaceGearMesh(drivenFilter, drivenCollider, drivenTeeth, drivenRadius);
+            driverPart.Original = new Vector3(-halfCenterDistance, .02f, .02f);
+            drivenPart.Original = new Vector3(halfCenterDistance, .02f, .02f);
+            inputShaftPart.Original = new Vector3(-halfCenterDistance, .02f, -.20f);
+            outputShaftPart.Original = new Vector3(halfCenterDistance, .02f, -.20f);
+            inputBearingPart.Original = new Vector3(-halfCenterDistance, .02f, -.27f);
+            outputBearingPart.Original = new Vector3(halfCenterDistance, .02f, -.27f);
+            inputLabel.localPosition = new Vector3(-halfCenterDistance, .62f, .05f);
+            outputLabel.localPosition = new Vector3(halfCenterDistance, .62f, .05f);
+            DriverGear.name = "Input Gear · " + driverTeeth + "T";
+            DrivenGear.name = "Output Gear · " + drivenTeeth + "T";
+            ApplyPartPositions();
+        }
+
+        private void ReplaceGearMesh(MeshFilter filter, MeshCollider collider, int teeth, float radius)
+        {
+            var mesh = GearMeshFactory.Create(teeth, radius, .13f);
+            collider.sharedMesh = null;
+            filter.sharedMesh = mesh;
+            collider.sharedMesh = mesh;
+        }
+
+        private void ApplyPartPositions()
+        {
+            foreach (var part in parts)
+                part.Transform.localPosition = exploded ? part.Original + part.Offset : part.Original;
         }
 
         public void RotateGears(float driverDegrees, float drivenDegrees)
@@ -110,9 +160,9 @@ namespace Makework
                 float angle = tooth * Mathf.PI * 2f / teeth;
                 float radius = (step == 1 || step == 2) ? outer : root;
                 float a = angle + (step - 1.5f) * (Mathf.PI * 2f / teeth) * .19f;
-                var point = new Vector3(Mathf.Cos(a) * radius, Mathf.Sin(a) * radius, thickness * .5f);
-                vertices[i] = new Vector3(point.x, point.y, -thickness * .5f);
-                vertices[i + count] = point;
+                float x = Mathf.Cos(a) * radius, y = Mathf.Sin(a) * radius;
+                vertices[i] = new Vector3(x, y, -thickness * .5f);
+                vertices[i + count] = new Vector3(x, y, thickness * .5f);
             }
             int front = count * 2, back = front + 1;
             vertices[front] = new Vector3(0, 0, thickness * .5f);
